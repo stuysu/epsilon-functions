@@ -68,3 +68,70 @@ the `SUPABASE_*` ones itself.
 
 Dependabot can't update Deno imports, only the Actions versions. Bump
 `deno.json` imports by hand and commit the updated `deno.lock`.
+
+## SU Applications: apply-email-viewers
+
+POST a JSON body containing `application_id`, `subject`, `body`, and optionally
+`dry_run: true`. The function verifies the caller JWT with Supabase Auth, then
+checks global ADMIN/APPLICATIONS permission through the server client. Only
+hybrid applications are eligible. Recipients come from the viewer list; viewing
+is not proof of applying. Messages use BCC batches of at most 50 and the fixed
+viewer disclaimer. Addresses, message content and tokens are never logged.
+
+Success returns `{ sent, dry_run }`; a dry run additionally returns `recipients`
+and `batches`, with `sent: 0`. After a send-batch failure, HTTP 502 returns
+`{ sent, failed_batch, error, dry_run: false }`: `sent` counts only completed
+batches and `failed_batch` is one-based. No later batch is attempted. The failed
+SMTP transaction can have an uncertain outcome. The UI displays partial counts
+and requires confirmation before retrying the **whole** viewer list; it does not
+resume or deduplicate a prior attempt. Check provider delivery before retrying.
+
+### Server environment
+
+| Variable                                                  | Purpose                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------- |
+| `SUPABASE_URL`                                            | The intended stack’s API URL, internal where appropriate   |
+| `SUPABASE_SERVICE_ROLE_KEY`                               | Server-only service credential; never frontend env         |
+| `APPLY_EMAIL_MODE`                                        | `send` sends real email; unset or anything else is dry-run |
+| `NODEMAILER_FROM`                                         | Sender address for real sends                              |
+| `NODEMAILER_HOST`, `NODEMAILER_PORT`, `NODEMAILER_SECURE` | Existing shared SMTP configuration                         |
+| `NODEMAILER_EMAIL`, `NODEMAILER_PASSWORD`                 | Server-only SMTP credentials                               |
+
+Keep the existing main runtime’s JWT/JWKS verification configuration. This worker
+independently verifies the user even when the local main gateway skips its outer
+JWT check. Never copy local demo credentials into a production configuration.
+
+The function sends real email only when `APPLY_EMAIL_MODE=send` is set on the
+server. Unset or any other value is **dry-run**, and no SMTP module is imported.
+Never set it on a local stack. A request with `dry_run: true` always forces
+dry-run, even when sending is enabled; the frontend sets that flag when served
+from localhost or 127.0.0.1. Actual SMTP sending has not been tested yet.
+
+### Deploy order and verification
+
+Complete migration 055, the `apply` bucket/policies and approved permission grants
+before deploying this function. The existing contributor guide describes a
+`master` webhook deployment into the functions volume (historically
+`/srv/supabase/supabase/docker/volumes/functions`); the owner must verify that
+current pipeline/path before use. This task does not push, deploy or contact the
+production server. If a different hosted Supabase deployment is chosen, use its
+normal Edge Functions deployment process with these same server-only variables.
+
+Deploy `apply-email-viewers/` alongside the unchanged `_shared/` and `main/`
+folders with `APPLY_EMAIL_MODE` unset. Check preflight, missing/invalid login,
+non-admin denial, full-anonymity denial and an admin hybrid dry run returning
+`sent: 0`. Then set `APPLY_EMAIL_MODE=send`, restart the functions container, and
+send one test to a hybrid application that only you have viewed. Never exercise
+real delivery locally.
+
+Run:
+
+```bash
+deno test apply-email-viewers/handler_test.ts
+deno check apply-email-viewers/index.ts
+```
+
+Tests use a mock sender for the BCC/footer/partial-failure path and cannot send
+email. See epsilon-database/README.md for the complete owner-run setup order,
+including the offline Drive-file-ID import. Real Drive verification, credential
+rotation, live bucket creation and old-site cutover remain owner actions.
