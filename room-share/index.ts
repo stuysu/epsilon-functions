@@ -129,9 +129,11 @@ Deno.serve(withCors(async (req: Request) => {
         const coHost = (await fetchShareMeetings({ hostId })).filter((m) =>
             m.organization_id === orgId
         );
+        /* invite_only: a Withdraw never cancels a club that already accepted */
         const { data, error } = await client.rpc('remove_room_share', {
             host_meeting: hostId,
             org_id: orgId,
+            invite_only: body.invite_only === true,
         });
         if (error) return rpcErrorResponse(error, 'Could not remove the club.');
         const result = data as { removed: 'invite' | 'meeting' };
