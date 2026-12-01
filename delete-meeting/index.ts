@@ -3,7 +3,12 @@ import { isSiteAdmin, sendOrgEmail } from '../_shared/utils.ts';
 import supabaseAdmin from '../_shared/supabaseAdmin.ts';
 import { getCaller } from '../_shared/auth.ts';
 import { meetingEmailText } from '../_shared/emails.ts';
-import { isId, readJson } from '../_shared/http.ts';
+import { isId, readJson, rpcErrorResponse } from '../_shared/http.ts';
+import {
+    emailCoHostMembers,
+    emailHost,
+    fetchShareMeetings,
+} from '../_shared/roomShare.ts';
 
 type BodyType = {
     id: number;
@@ -70,19 +75,41 @@ Deno.serve(withCors(async (req: Request) => {
         );
     }
 
-    /* attempt to delete meeting and notify members */
-    const { data: deletedMeetings, error: deleteMeetingError } =
-        await supabaseClient.from('meetings')
-            .delete()
-            .eq('id', body.id)
-            .select('id');
+    /* a host's co-host meetings go with it; a co-host leaving tells the host */
+    const hostId: number | null = oldMeetingData[0].host_meeting_id ?? null;
+    const coHosts = hostId ? [] : await fetchShareMeetings({ hostId: body.id });
+    const [host] = hostId ? await fetchShareMeetings({ id: hostId }) : [];
 
-    if (deleteMeetingError) {
-        return new Response('Error deleting meeting.', { status: 500 });
-    }
+    /* attempt to delete meeting and notify members; a shared host goes
+       through release_room_share_host, which keeps its co-hosts' meetings
+       once check-in has opened (permissions are checked above) */
+    let keptCoHosts = false;
+    if (coHosts.length) {
+        const { data: kept, error } = await supabaseAdmin.rpc(
+            'release_room_share_host',
+            { host_meeting: body.id },
+        );
+        if (error) {
+            return rpcErrorResponse(error, 'Error deleting meeting.');
+        }
+        if (kept === null) {
+            return new Response('Meeting not found.', { status: 404 });
+        }
+        keptCoHosts = kept === true;
+    } else {
+        const { data: deletedMeetings, error: deleteMeetingError } =
+            await supabaseClient.from('meetings')
+                .delete()
+                .eq('id', body.id)
+                .select('id');
 
-    if (!deletedMeetings || !deletedMeetings.length) {
-        return new Response('Permission denied.', { status: 403 });
+        if (deleteMeetingError) {
+            return new Response('Error deleting meeting.', { status: 500 });
+        }
+
+        if (!deletedMeetings || !deletedMeetings.length) {
+            return new Response('Permission denied.', { status: 403 });
+        }
     }
 
     /* email all members of organization */
@@ -108,6 +135,16 @@ Deno.serve(withCors(async (req: Request) => {
         )
     ) {
         console.error(`[delete-meeting] email failed for meeting ${body.id}`);
+    }
+
+    if (new Date(oldMeetingData[0].end_time) > new Date()) {
+        if (host) await emailHost(host, oldOrgId, 'left');
+        await emailCoHostMembers(
+            keptCoHosts ? [] : coHosts,
+            'This email is to let you know that the meeting listed below is *CANCELED* because the club sharing its room cancelled.',
+            '{ORG_NAME} canceled a meeting | Epsilon',
+            bodyJson.silent === true,
+        );
     }
 
     return new Response(
