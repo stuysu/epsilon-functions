@@ -49,6 +49,10 @@ const RAISED_STATUS: Record<string, number> = {
     EP404: 404,
     EP409: 409,
     EP429: 400,
+    RS400: 400,
+    RS403: 403,
+    RS404: 404,
+    RS429: 400,
 };
 
 /* Answers a failed RPC without passing on raw database errors. */

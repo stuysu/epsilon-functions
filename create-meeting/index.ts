@@ -18,6 +18,7 @@ import {
 } from '../_shared/http.ts';
 import { getCaller } from '../_shared/auth.ts';
 import { meetingEmailText } from '../_shared/emails.ts';
+import { emailInvites } from '../_shared/roomShare.ts';
 type BodyType = {
     organization_id: number;
     title: string;
@@ -48,7 +49,7 @@ const returnSelect = `
 Deno.serve(withCors(async (req: Request) => {
     const caller = await getCaller(req);
     if (caller instanceof Response) return caller;
-    const { authUser: user, user: siteUser } = caller;
+    const { client, authUser: user, user: siteUser } = caller;
 
     const bodyJson = await readJson(req);
     if (!bodyJson) {
@@ -95,6 +96,16 @@ Deno.serve(withCors(async (req: Request) => {
     if (!isId(body.organization_id)) {
         return new Response('Invalid organization.', { status: 400 });
     }
+    /* clubs to invite to share the room */
+    const shareWith = bodyJson.share_with ?? [];
+    if (
+        !Array.isArray(shareWith) || shareWith.length > 3 ||
+        !shareWith.every(isId)
+    ) {
+        return new Response('Choose up to 3 clubs to share with.', {
+            status: 400,
+        });
+    }
 
     /* the insert below skips RLS, so check the caller's role here */
     if (!(await isSiteAdmin(user.email))) {
@@ -128,6 +139,36 @@ Deno.serve(withCors(async (req: Request) => {
             return new Response(
                 'Only approved Activities can schedule meetings.',
                 { status: 403 },
+            );
+        }
+    }
+
+    /* catch bad invites before the meeting exists */
+    const invitees = shareWith.filter((id: number) =>
+        id !== body.organization_id
+    );
+    if (invitees.length) {
+        const { data: clubs, error } = await supabaseAdmin.from(
+            'organizations',
+        )
+            .select('id, name, state')
+            .in('id', invitees);
+        if (error) {
+            return new Response('Failed to check the clubs to invite.', {
+                status: 500,
+            });
+        }
+        const bad = invitees.filter((id: number) => {
+            const club = clubs?.find((c) => c.id === id);
+            return !club || !['UNLOCKED', 'ADMIN'].includes(club.state);
+        });
+        if (bad.length) {
+            const names = bad.map((id: number) =>
+                clubs?.find((c) => c.id === id)?.name ?? `#${id}`
+            );
+            return new Response(
+                `These clubs can't be invited: ${names.join(', ')}`,
+                { status: 400 },
             );
         }
     }
@@ -229,9 +270,36 @@ Deno.serve(withCors(async (req: Request) => {
         );
     }
 
+    /* the meeting stands even if the invites fail */
+    let invited: number[] = [];
+    let shareError: string | null = null;
+    if (shareWith.length) {
+        const { data, error } = await client.rpc('invite_room_share', {
+            host_meeting: createMeetingData[0].id,
+            org_ids: shareWith,
+        });
+        if (error) {
+            console.error('[create-meeting] invites failed', error);
+            shareError = error.code?.startsWith('RS')
+                ? error.message
+                : 'The meeting was created, but the invites could not be sent.';
+        } else {
+            invited = data ?? [];
+            await emailInvites(
+                {
+                    ...createMeetingData[0],
+                    organization_id: body.organization_id,
+                },
+                invited,
+            );
+        }
+    }
+
     return new Response(
         JSON.stringify({
             ...createMeetingData[0],
+            invited,
+            share_error: shareError,
         }),
         {
             headers: { 'Content-Type': 'application/json' },

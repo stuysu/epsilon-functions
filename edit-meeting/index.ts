@@ -20,6 +20,10 @@ import {
 } from '../_shared/http.ts';
 import { getCaller } from '../_shared/auth.ts';
 import { meetingEmailText } from '../_shared/emails.ts';
+import {
+    emailCoHostMembers,
+    fetchShareMeetings,
+} from '../_shared/roomShare.ts';
 type BodyType = {
     title: string;
     description: string;
@@ -106,7 +110,7 @@ Deno.serve(withCors(async (req: Request) => {
 
     const { data: existingMeeting } = await supabaseClient.from('meetings')
         .select(
-            'title, description, is_public, start_time, end_time, advisor, room_id, organization_id',
+            'title, description, is_public, start_time, end_time, advisor, room_id, organization_id, host_meeting_id',
         )
         .eq('id', bodyJson.id)
         .maybeSingle();
@@ -171,6 +175,15 @@ Deno.serve(withCors(async (req: Request) => {
         );
     }
 
+    /* a co-host meeting keeps its host's room, time and advisor */
+    const hostId: number | null = existingMeeting.host_meeting_id;
+    if (hostId) {
+        delete body.room_id;
+        delete (body as Partial<BodyType>).start_time;
+        delete (body as Partial<BodyType>).end_time;
+        delete body.advisor;
+    }
+
     let pastPolicy: PastPolicy = 'none';
     if (siteAdmin) {
         pastPolicy = 'any';
@@ -184,7 +197,7 @@ Deno.serve(withCors(async (req: Request) => {
 
     /* when the room isn't being changed, still check the meeting's current
        room against the new times */
-    const validationError = await isValidMeeting(
+    const validationError = hostId ? '' : await isValidMeeting(
         body.start_time,
         body.end_time,
         body.room_id === undefined ? existingMeeting.room_id : body.room_id,
@@ -201,15 +214,17 @@ Deno.serve(withCors(async (req: Request) => {
         );
     }
 
-    const advisorCheck = await checkAdvisor(
-        advisorOmitted ? existingMeeting.advisor : body.advisor,
-        body.room_id === undefined ? existingMeeting.room_id : body.room_id,
-        existingMeeting.advisor,
-    );
+    const advisorCheck: { advisor: string | null; error?: string } = hostId
+        ? { advisor: null }
+        : await checkAdvisor(
+            advisorOmitted ? existingMeeting.advisor : body.advisor,
+            body.room_id === undefined ? existingMeeting.room_id : body.room_id,
+            existingMeeting.advisor,
+        );
     if (advisorCheck.error) {
         return new Response(advisorCheck.error, { status: 400 });
     }
-    if (advisorOmitted) {
+    if (advisorOmitted || hostId) {
         delete body.advisor;
     } else {
         body.advisor = advisorCheck.advisor;
@@ -301,6 +316,24 @@ Deno.serve(withCors(async (req: Request) => {
     );
     if (!sent) {
         console.error(`[edit-meeting] email failed for meeting ${bodyJson.id}`);
+    }
+
+    /* a host's move carries its co-hosts along, so tell their members too */
+    const moved = (updated.rooms?.id ?? null) !==
+            (existingMeeting.room_id ?? null) ||
+        new Date(updated.start_time).getTime() !==
+            new Date(existingMeeting.start_time).getTime() ||
+        new Date(updated.end_time).getTime() !==
+            new Date(existingMeeting.end_time).getTime() ||
+        (updated.advisor ?? null) !== (existingMeeting.advisor ?? null);
+    if (!hostId && moved && !ended) {
+        const coHosts = await fetchShareMeetings({ hostId: bodyJson.id });
+        await emailCoHostMembers(
+            coHosts,
+            'This email is to let you know of an updated meeting: the club sharing this room changed its room or time. The details of which are below.',
+            '{ORG_NAME} updated a meeting | Epsilon',
+            bodyJson.silent === true,
+        );
     }
 
     return new Response(

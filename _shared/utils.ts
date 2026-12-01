@@ -240,6 +240,7 @@ export const isValidMeeting = async (
                     .select('id', { count: 'exact', head: true })
                     .eq('organization_id', organization_id)
                     .not('room_id', 'is', null)
+                    .is('host_meeting_id', null)
                     .neq('id', meeting_id || -1)
                     .gte('start_time', newYorkMidnight(today));
             // failed to fetch
