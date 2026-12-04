@@ -26,13 +26,11 @@ type BodyType = {
     room_id?: number | null;
     start_time: string;
     end_time: string;
-    is_public: boolean;
     advisor?: string | null;
 };
 
 const returnSelect = `
             id,
-            is_public,
             title,
             description,
             advisor,
@@ -86,7 +84,6 @@ Deno.serve(withCors(async (req: Request) => {
         room_id: bodyJson.room_id,
         start_time: bodyJson.start_time,
         end_time: bodyJson.end_time,
-        is_public: bodyJson.is_public,
         advisor: advisor,
     };
 
@@ -195,7 +192,6 @@ Deno.serve(withCors(async (req: Request) => {
 
     type rtyp = {
         id: number;
-        is_public: boolean;
         title: string;
         description: string;
         advisor: string | null;
@@ -217,7 +213,6 @@ Deno.serve(withCors(async (req: Request) => {
                 room_id: body.room_id,
                 start_time: body.start_time,
                 end_time: body.end_time,
-                is_public: body.is_public,
                 advisor: body.advisor,
             })
             .select(returnSelect)

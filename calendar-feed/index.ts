@@ -100,8 +100,7 @@ const calendar = (
     },
 );
 
-/* the club's public meetings, or all of them for its members; charters
-   still in review only for their members */
+/* charters still in review are only visible to their members */
 const clubCalendar = async (
     req: Request,
     club: string,
@@ -135,10 +134,10 @@ const clubCalendar = async (
         return text('Club not found.', 404);
     }
 
-    const { data: meetings, error } = await loadMeetings(() => {
-        const query = meetingsQuery().eq('organization_id', org.id);
-        return member ? query : query.eq('is_public', true);
-    }, since);
+    const { data: meetings, error } = await loadMeetings(
+        () => meetingsQuery().eq('organization_id', org.id),
+        since,
+    );
     if (error) {
         console.error('[calendar-feed] meetings failed', error);
         return text('Failed to load the calendar.', 500);

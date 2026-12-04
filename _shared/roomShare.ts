@@ -20,7 +20,7 @@ export type ShareMeeting = {
 };
 
 export const SHARE_MEETING_SELECT =
-    'id, organization_id, title, description, is_public, start_time, end_time, advisor, host_meeting_id, rooms ( id, name )';
+    'id, organization_id, title, description, start_time, end_time, advisor, host_meeting_id, rooms ( id, name )';
 
 export const fetchClubs = async (ids: number[]): Promise<Map<number, Club>> => {
     const clubs = new Map<number, Club>();

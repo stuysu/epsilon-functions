@@ -19,7 +19,7 @@ import {
  * what; this sends the emails.
  *   invite:  { host_meeting_id, organization_ids }        host's leaders
  *   respond: { host_meeting_id, organization_id, accept,
- *              title?, description?, is_public? }          invited club
+ *              title?, description? }                  invited club
  *   remove:  { host_meeting_id, organization_id }          host's leaders
  */
 
@@ -84,11 +84,6 @@ Deno.serve(withCors(async (req: Request) => {
                 false,
             );
             if (textError) return new Response(textError, { status: 400 });
-            if (typeof body.is_public !== 'boolean') {
-                return new Response('Choose public or private.', {
-                    status: 400,
-                });
-            }
         }
         /* for the host email */
         const [host] = await fetchShareMeetings({ id: hostId });
@@ -102,7 +97,6 @@ Deno.serve(withCors(async (req: Request) => {
                 meeting_description: body.accept
                     ? body.description ?? ''
                     : null,
-                public_meeting: body.accept ? body.is_public : null,
             },
         );
         if (error) {

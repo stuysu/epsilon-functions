@@ -30,13 +30,11 @@ type BodyType = {
     room_id?: number | null;
     start_time: string;
     end_time: string;
-    is_public: boolean;
     advisor?: string | null;
 };
 
 const returnSelect = `
             id,
-            is_public,
             title,
             description,
             advisor,
@@ -104,13 +102,12 @@ Deno.serve(withCors(async (req: Request) => {
         room_id: bodyJson.room_id,
         start_time: bodyJson.start_time,
         end_time: bodyJson.end_time,
-        is_public: bodyJson.is_public,
         advisor: advisor,
     };
 
     const { data: existingMeeting } = await supabaseClient.from('meetings')
         .select(
-            'title, description, is_public, start_time, end_time, advisor, room_id, organization_id, host_meeting_id',
+            'title, description, start_time, end_time, advisor, room_id, organization_id, host_meeting_id',
         )
         .eq('id', bodyJson.id)
         .maybeSingle();
@@ -232,7 +229,6 @@ Deno.serve(withCors(async (req: Request) => {
 
     type rtyp = {
         id: number;
-        is_public: boolean;
         title: string;
         description: string;
         advisor: string | null;
@@ -296,7 +292,6 @@ Deno.serve(withCors(async (req: Request) => {
     const updated = updateMeetingData[0];
     const visibleChange = updated.title !== existingMeeting.title ||
         updated.description !== existingMeeting.description ||
-        updated.is_public !== existingMeeting.is_public ||
         (updated.advisor ?? null) !== (existingMeeting.advisor ?? null) ||
         (updated.rooms?.id ?? null) !== (existingMeeting.room_id ?? null) ||
         new Date(updated.start_time).getTime() !==
