@@ -4,10 +4,13 @@ const options = {
     host: Deno.env.get('NODEMAILER_HOST')!,
     port: Number(Deno.env.get('NODEMAILER_PORT')!),
     secure: Deno.env.get('NODEMAILER_SECURE')! === 'true',
-    auth: {
-        user: Deno.env.get('NODEMAILER_EMAIL')!,
-        pass: Deno.env.get('NODEMAILER_PASSWORD')!,
-    },
+    /* no login when the relay trusts the server's IP */
+    auth: Deno.env.get('NODEMAILER_EMAIL')
+        ? {
+            user: Deno.env.get('NODEMAILER_EMAIL')!,
+            pass: Deno.env.get('NODEMAILER_PASSWORD')!,
+        }
+        : undefined,
     connectionTimeout: 5000,
     socketTimeout: 5000,
     greetingTimeout: 5000,
