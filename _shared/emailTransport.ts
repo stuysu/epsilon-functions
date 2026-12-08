@@ -16,7 +16,28 @@ const options = {
     greetingTimeout: 5000,
 };
 
-const Transport = nodemailer.createTransport(options);
+type Transporter = ReturnType<typeof nodemailer.createTransport>;
+type Mail = Parameters<Transporter['sendMail']>[0];
+
+/* a 421 before the message is sent ("try again later") delivered nothing,
+   so one retry can't send twice */
+const retryRefused = <T extends Transporter>(transport: T): T => {
+    const send = transport.sendMail.bind(transport);
+    transport.sendMail = (async (mail: Mail) => {
+        try {
+            return await send(mail);
+        } catch (e) {
+            const err = e as { responseCode?: number; command?: string };
+            const early = ['CONN', 'EHLO', 'HELO'].includes(err.command ?? '');
+            if (err.responseCode !== 421 || !early) throw e;
+            await new Promise((r) => setTimeout(r, 2000));
+            return send(mail);
+        }
+    }) as T['sendMail'];
+    return transport;
+};
+
+const Transport = retryRefused(nodemailer.createTransport(options));
 
 export type PooledTransport = {
     sendMail: typeof Transport.sendMail;
@@ -25,11 +46,13 @@ export type PooledTransport = {
 
 /* reuses a few connections for many messages; close() it when done */
 export const pooledTransport = (maxConnections = 5): PooledTransport =>
-    nodemailer.createTransport({
-        ...options,
-        pool: true,
-        maxConnections,
-        maxMessages: 200,
-    });
+    retryRefused(
+        nodemailer.createTransport({
+            ...options,
+            pool: true,
+            maxConnections,
+            maxMessages: 200,
+        }),
+    );
 
 export default Transport;
