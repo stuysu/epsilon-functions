@@ -4,6 +4,8 @@ const options = {
     host: Deno.env.get('NODEMAILER_HOST')!,
     port: Number(Deno.env.get('NODEMAILER_PORT')!),
     secure: Deno.env.get('NODEMAILER_SECURE')! === 'true',
+    /* nodemailer otherwise greets as [127.0.0.1], which Google's relay refuses */
+    name: 'stuysu.org',
     /* no login when the relay trusts the server's IP */
     auth: Deno.env.get('NODEMAILER_EMAIL')
         ? {
