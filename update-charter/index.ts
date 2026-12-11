@@ -57,7 +57,7 @@ Deno.serve(withCors(async (req: Request) => {
     const changes = body?.changes ?? {};
     const pictureFile = request?.picture ?? null;
     if (!isId(organizationId)) {
-        return new Response('Invalid organization.', { status: 400 });
+        return new Response('Invalid club.', { status: 400 });
     }
     if (
         typeof changes !== 'object' || Array.isArray(changes) ||
@@ -72,10 +72,10 @@ Deno.serve(withCors(async (req: Request) => {
         .eq('id', organizationId)
         .maybeSingle();
     if (orgError) {
-        return new Response('Failed to fetch organization.', { status: 500 });
+        return new Response('Failed to fetch club.', { status: 500 });
     }
     if (!organization) {
-        return new Response('Organization not found.', { status: 404 });
+        return new Response('Club not found.', { status: 404 });
     }
 
     const { data: leader, error: leaderError } = await supabaseAdmin
@@ -91,7 +91,7 @@ Deno.serve(withCors(async (req: Request) => {
     }
     if (!leader?.length && !(await isSiteAdmin(email))) {
         return new Response(
-            "Only this Activity's leaders can edit its charter.",
+            "Only this Club's leaders can edit its charter.",
             { status: 403 },
         );
     }
@@ -99,7 +99,7 @@ Deno.serve(withCors(async (req: Request) => {
     const inReview = REVIEW_STATES.includes(organization.state);
     if (!inReview && !DIRECT_STATES.includes(organization.state)) {
         return new Response(
-            'Charter changes for this Activity must be reviewed.',
+            'Charter changes for this Club must be reviewed.',
             { status: 400 },
         );
     }

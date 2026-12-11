@@ -39,7 +39,7 @@ Deno.serve(withCors(async (req: Request) => {
         return new Response('Missing field', { status: 400 });
     }
     if (!isId(organization_id)) {
-        return new Response('Invalid organization.', { status: 400 });
+        return new Response('Invalid club.', { status: 400 });
     }
     const contentError = textProblem(content, 'Message', LIMITS.orgMessage);
     if (contentError) return new Response(contentError, { status: 400 });
@@ -74,7 +74,7 @@ Deno.serve(withCors(async (req: Request) => {
         .returns<orgTyp[]>();
 
     if (createError || !orgData || !orgData.length) {
-        return new Response('Error creating organization message.', {
+        return new Response('Error creating club message.', {
             status: dbErrorStatus(createError),
         });
     }
