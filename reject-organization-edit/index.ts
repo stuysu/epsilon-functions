@@ -45,11 +45,11 @@ Deno.serve(withCors(async (req: Request) => {
         .returns<orgTyp[]>();
 
     if (fetchError) {
-        return new Response('Failed to get organization.', { status: 500 });
+        return new Response('Failed to get club.', { status: 500 });
     }
 
     if (!orgData || !orgData.length) {
-        return new Response('Organization not found.', { status: 404 });
+        return new Response('Club not found.', { status: 404 });
     }
 
     const rejectedOrgName = orgData[0].name;
@@ -63,7 +63,7 @@ Deno.serve(withCors(async (req: Request) => {
         .select('id, picture');
 
     if (!deleteEditError && (!deletedEdits || !deletedEdits.length)) {
-        return new Response('Organization edit not found.', { status: 404 });
+        return new Response('Club edit not found.', { status: 404 });
     }
 
     if (deleteEditError) {
@@ -88,7 +88,7 @@ Deno.serve(withCors(async (req: Request) => {
 
     /* email admins */
     const emailBody =
-        `Your organization update request for ${rejectedOrgName} was rejected.
+        `Your charter update request for ${rejectedOrgName} was rejected.
 For more information, please check your club admin panel's messages tab.` +
         footer;
 

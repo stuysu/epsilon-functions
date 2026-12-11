@@ -39,7 +39,7 @@ Deno.serve(withCors(async (req: Request) => {
         return new Response('Missing field', { status: 400 });
     }
     if (!isId(organization_id) || !isId(edit_id)) {
-        return new Response('Invalid organization or edit.', { status: 400 });
+        return new Response('Invalid club or edit.', { status: 400 });
     }
 
     const caller = await getCaller(req);
@@ -59,12 +59,12 @@ Deno.serve(withCors(async (req: Request) => {
         .eq('organization_id', organization_id)
         .maybeSingle();
     if (editFetchError) {
-        return new Response('Failed to fetch organization edit.', {
+        return new Response('Failed to fetch club edit.', {
             status: 500,
         });
     }
     if (!pendingEdit) {
-        return new Response('Organization edit not found.', { status: 404 });
+        return new Response('Club edit not found.', { status: 404 });
     }
 
     if (typeof updated_fields !== 'object' || Array.isArray(updated_fields)) {
@@ -162,7 +162,7 @@ Deno.serve(withCors(async (req: Request) => {
         .returns<orgTyp[]>();
 
     if (updateError) {
-        return new Response('Failed to update organization.', {
+        return new Response('Failed to update club.', {
             status: dbErrorStatus(updateError),
         });
     }
@@ -173,7 +173,7 @@ Deno.serve(withCors(async (req: Request) => {
             .select('id')
             .eq('id', organization_id);
         if (!org || !org.length) {
-            return new Response('Organization not found.', { status: 404 });
+            return new Response('Club not found.', { status: 404 });
         }
         return new Response('User is unauthorized.', { status: 403 });
     }
@@ -224,7 +224,7 @@ Deno.serve(withCors(async (req: Request) => {
         .eq('organization_id', organization_id);
 
     const emailBody =
-        `Your organization update request for ${updatedOrgName} has been approved.` +
+        `Your charter update request for ${updatedOrgName} has been approved.` +
         footer;
     const emailSubject = `${updatedOrgName}: Charter Update Approved | Epsilon`;
 

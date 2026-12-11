@@ -36,7 +36,7 @@ Deno.serve(withCors(async (req: Request) => {
         { org_id: organization_id, advisor_email },
     );
     if (error) {
-        return error.message.includes('Only organization admins')
+        return /admins can add advisors/.test(error.message)
             ? fail('Only club admins can add advisors.', 403)
             : fail('Failed to add advisor.', 500);
     }

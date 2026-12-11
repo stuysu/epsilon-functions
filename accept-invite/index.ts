@@ -41,13 +41,13 @@ Deno.serve(withCors(async (req: Request) => {
         .select('state')
         .eq('id', invite.organization_id)
         .maybeSingle();
-    if (orgError) return fail('Failed to load the Activity.', 500);
+    if (orgError) return fail('Failed to load the club.', 500);
 
     if (
         !organization ||
         ['PENDING', 'PUNISHED', 'REJECTED'].includes(organization.state)
     ) {
-        return fail('This Activity is not accepting members right now.', 409);
+        return fail('This Club is not accepting members right now.', 409);
     }
 
     // claim the invite first so a cancel that lands meanwhile can't be accepted
@@ -86,7 +86,7 @@ Deno.serve(withCors(async (req: Request) => {
         if (undoError) {
             console.error('[ACCEPT_INVITE] undo failed', undoError.code);
         }
-        return fail('Error joining organization.', 422);
+        return fail('Error joining club.', 422);
     }
 
     await unlockOrganizationIfReady(invite.organization_id);
