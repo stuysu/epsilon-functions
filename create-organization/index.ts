@@ -151,7 +151,7 @@ Deno.serve(withCors(async (req: Request) => {
     if (orgCreateError || !orgData || !orgData.length) {
         console.error('[create-organization] insert failed', orgCreateError);
         return new Response(
-            `Error creating organization. Contact ${IT_EMAIL}.`,
+            `Error creating club. Contact ${IT_EMAIL}.`,
             { status: orgCreateError ? dbErrorStatus(orgCreateError) : 500 },
         );
     }

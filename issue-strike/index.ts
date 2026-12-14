@@ -31,7 +31,7 @@ Deno.serve(withCors(async (req: Request) => {
         return new Response('Missing field', { status: 400 });
     }
     if (!isId(organization_id)) {
-        return new Response('Invalid organization.', { status: 400 });
+        return new Response('Invalid club.', { status: 400 });
     }
     const reasonError = textProblem(reason, 'Reason', LIMITS.strikeReason);
     if (reasonError) return new Response(reasonError, { status: 400 });

@@ -31,7 +31,7 @@ Deno.serve(withCors(async (req: Request) => {
         return new Response('Missing field', { status: 400 });
     }
     if (!isId(room_id) || !isId(organization_id)) {
-        return new Response('Invalid room or organization.', { status: 400 });
+        return new Response('Invalid room or club.', { status: 400 });
     }
     const startMs = new Date(start_time).getTime();
     const endMs = new Date(end_time).getTime();

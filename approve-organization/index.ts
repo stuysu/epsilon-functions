@@ -40,15 +40,15 @@ Deno.serve(withCors(async (req: Request) => {
         .maybeSingle();
 
     if (currentOrgError) {
-        return new Response('Failed to approve organization.', { status: 500 });
+        return new Response('Failed to approve club.', { status: 500 });
     }
 
     if (!currentOrg) {
-        return new Response('Organization not found.', { status: 404 });
+        return new Response('Club not found.', { status: 404 });
     }
 
     if (currentOrg.state !== 'PENDING') {
-        return new Response('Organization is not pending approval.', {
+        return new Response('Club is not pending approval.', {
             status: 409,
         });
     }
@@ -66,7 +66,7 @@ Deno.serve(withCors(async (req: Request) => {
         .neq('role', 'ADVISOR');
     /* a wrong count would lock or unlock the club by mistake */
     if (countError) {
-        return new Response('Failed to approve organization.', { status: 500 });
+        return new Response('Failed to approve club.', { status: 500 });
     }
     const org_members = count ?? 0;
 
@@ -87,11 +87,11 @@ Deno.serve(withCors(async (req: Request) => {
         .returns<orgTyp[]>();
 
     if (approveError) {
-        return new Response('Failed to approve organization.', { status: 500 });
+        return new Response('Failed to approve club.', { status: 500 });
     }
 
     if (!orgData || !orgData.length) {
-        return new Response('Organization is not pending approval.', {
+        return new Response('Club is not pending approval.', {
             status: 409,
         });
     }

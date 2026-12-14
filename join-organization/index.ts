@@ -23,7 +23,7 @@ Deno.serve(withCors(async (req: Request) => {
         return new Response('Missing field', { status: 400 });
     }
     if (!isId(organization_id)) {
-        return new Response('Invalid organization.', { status: 400 });
+        return new Response('Invalid club.', { status: 400 });
     }
 
     const caller = await getCaller(req);
@@ -44,12 +44,12 @@ Deno.serve(withCors(async (req: Request) => {
         .eq('id', organization_id);
 
     if (orgExistsError || !orgData || !orgData[0]) {
-        return new Response('Organization does not exist.', { status: 404 }); // org not found 404
+        return new Response('Club does not exist.', { status: 404 }); // org not found 404
     }
 
     /* org must be approved, not punished, and open to join requests */
     if (['PENDING', 'PUNISHED', 'REJECTED'].includes(orgData[0].state)) {
-        return new Response('This organization cannot be joined right now.', {
+        return new Response('This club cannot be joined right now.', {
             status: 403,
         });
     }
@@ -113,7 +113,7 @@ Deno.serve(withCors(async (req: Request) => {
             await supabaseAdmin.from('organization_invites')
                 .update({ status: 'pending' })
                 .eq('id', invite.id);
-            return new Response('Error joining organization', { status: 422 });
+            return new Response('Error joining club', { status: 422 });
         }
 
         await unlockOrganizationIfReady(organization_id);
@@ -124,7 +124,7 @@ Deno.serve(withCors(async (req: Request) => {
     }
 
     if (!orgData[0].joinable) {
-        return new Response('This organization is not joinable.', {
+        return new Response('This club is not joinable.', {
             status: 403,
         });
     }
@@ -140,7 +140,7 @@ Deno.serve(withCors(async (req: Request) => {
 
     /* send error if failed to join organization */
     if (joinOrgError) {
-        return new Response('Error joining organization', { status: 422 }); // unprocessable entity
+        return new Response('Error joining club', { status: 422 }); // unprocessable entity
     }
 
     /* if success, then send email to organization admins */

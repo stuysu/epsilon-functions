@@ -40,7 +40,7 @@ Deno.serve(withCors(async (req: Request) => {
         return new Response('Missing field', { status: 400 });
     }
     if (!isId(body.organization_id)) {
-        return new Response('Invalid organization.', { status: 400 });
+        return new Response('Invalid club.', { status: 400 });
     }
     const textError = textProblem(body.title, 'Post title', LIMITS.postTitle) ??
         textProblem(
@@ -53,10 +53,10 @@ Deno.serve(withCors(async (req: Request) => {
     /* RLS refuses these too; this says why */
     const approved = await isApprovedClub(body.organization_id);
     if (approved === null) {
-        return new Response('Failed to check the Activity.', { status: 500 });
+        return new Response('Failed to check the club.', { status: 500 });
     }
     if (!approved && !(await isSiteAdmin(user.email))) {
-        return new Response('Only approved Activities can post.', {
+        return new Response('Only approved Clubs can post.', {
             status: 403,
         });
     }

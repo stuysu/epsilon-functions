@@ -36,7 +36,7 @@ Deno.serve(withCors(async (req: Request) => {
 
     if (rejectError) {
         console.error('[reject-organization] update failed', rejectError);
-        return new Response('Failed to reject organization.', { status: 500 });
+        return new Response('Failed to reject club.', { status: 500 });
     }
 
     if (!rejected?.length) {
@@ -45,10 +45,10 @@ Deno.serve(withCors(async (req: Request) => {
             .eq('id', organization_id)
             .maybeSingle();
         return exists
-            ? new Response('Only pending organizations can be rejected.', {
+            ? new Response('Only pending clubs can be rejected.', {
                 status: 409,
             })
-            : new Response('Organization not found.', { status: 404 });
+            : new Response('Club not found.', { status: 404 });
     }
 
     const { name, url } = rejected[0];

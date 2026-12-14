@@ -91,7 +91,7 @@ Deno.serve(withCors(async (req: Request) => {
         return new Response('Missing field', { status: 400 });
     }
     if (!isId(body.organization_id)) {
-        return new Response('Invalid organization.', { status: 400 });
+        return new Response('Invalid club.', { status: 400 });
     }
     /* clubs to invite to share the room */
     const shareWith = bodyJson.share_with ?? [];
@@ -122,19 +122,19 @@ Deno.serve(withCors(async (req: Request) => {
         }
         if (!leaderMembership || !leaderMembership.length) {
             return new Response(
-                'You must be a leader or advisor of this organization to schedule its meetings.',
+                'You must be a leader or advisor of this club to schedule its meetings.',
                 { status: 403 },
             );
         }
         const approved = await isApprovedClub(body.organization_id);
         if (approved === null) {
-            return new Response('Failed to check the Activity.', {
+            return new Response('Failed to check the club.', {
                 status: 500,
             });
         }
         if (!approved) {
             return new Response(
-                'Only approved Activities can schedule meetings.',
+                'Only approved Clubs can schedule meetings.',
                 { status: 403 },
             );
         }

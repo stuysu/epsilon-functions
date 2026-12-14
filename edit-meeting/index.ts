@@ -147,19 +147,19 @@ Deno.serve(withCors(async (req: Request) => {
         }
         if (!adminMembership || !adminMembership.length) {
             return new Response(
-                'You must be a leader or advisor of this organization to edit its meetings.',
+                'You must be a leader or advisor of this club to edit its meetings.',
                 { status: 403 },
             );
         }
         const approved = await isApprovedClub(organizationId);
         if (approved === null) {
-            return new Response('Failed to check the Activity.', {
+            return new Response('Failed to check the club.', {
                 status: 500,
             });
         }
         if (!approved) {
             return new Response(
-                'Only approved Activities can edit meetings.',
+                'Only approved Clubs can edit meetings.',
                 { status: 403 },
             );
         }

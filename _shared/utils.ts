@@ -571,12 +571,12 @@ export const unlockOrganizationIfReady = async (orgId: number) => {
 
     if ((count ?? 0) >= await fetchMemberRequirement()) {
         const emailText =
-            `You are receiving this email because your organization {ORG_NAME} has been approved and unlocked.
+            `You are receiving this email because your club {ORG_NAME} has been approved and unlocked.
 
-You can begin creating meetings, making posts, and your organization will be displayed on the club catalog.
+You can begin creating meetings, making posts, and your club will be displayed on the club catalog.
 
 We hope you enjoy your club experience at Stuy!` + footer;
-        const subject = `Organization Unlocked: {ORG_NAME} | Epsilon`;
+        const subject = `Club Unlocked: {ORG_NAME} | Epsilon`;
 
         const { data: unlocked } = await supabaseAdmin.from('organizations')
             .update({ state: 'UNLOCKED' })
