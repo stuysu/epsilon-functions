@@ -6,6 +6,7 @@ import {
     isSiteAdmin,
     isValidMeeting,
     MEETING_CAP_CODE,
+    outsideSchoolProblem,
     type PastPolicy,
     sendOrgEmail,
 } from '../_shared/utils.ts';
@@ -28,6 +29,7 @@ type BodyType = {
     title: string;
     description: string;
     room_id?: number | null;
+    outside_school?: boolean;
     start_time: string;
     end_time: string;
     advisor?: string | null;
@@ -41,6 +43,7 @@ const returnSelect = `
             start_time,
             end_time,
             organization_id,
+            outside_school,
             rooms (
                 id,
                 name,
@@ -75,6 +78,8 @@ Deno.serve(withCors(async (req: Request) => {
     ) {
         return new Response('Invalid room.', { status: 400 });
     }
+    const locationError = outsideSchoolProblem(bodyJson);
+    if (locationError) return new Response(locationError, { status: 400 });
     if (
         bodyJson.title !== undefined &&
         (typeof bodyJson.title !== 'string' || !bodyJson.title.trim())
@@ -104,10 +109,19 @@ Deno.serve(withCors(async (req: Request) => {
         end_time: bodyJson.end_time,
         advisor: advisor,
     };
+    /* choosing a room ends outside of school; choosing outside drops the room */
+    if (bodyJson.outside_school === true) {
+        body.room_id = null;
+        body.outside_school = true;
+    } else if (
+        bodyJson.outside_school === false || isId(bodyJson.room_id)
+    ) {
+        body.outside_school = false;
+    }
 
     const { data: existingMeeting } = await supabaseClient.from('meetings')
         .select(
-            'title, description, start_time, end_time, advisor, room_id, organization_id, host_meeting_id',
+            'title, description, start_time, end_time, advisor, room_id, outside_school, organization_id, host_meeting_id',
         )
         .eq('id', bodyJson.id)
         .maybeSingle();
@@ -176,6 +190,7 @@ Deno.serve(withCors(async (req: Request) => {
     const hostId: number | null = existingMeeting.host_meeting_id;
     if (hostId) {
         delete body.room_id;
+        delete body.outside_school;
         delete (body as Partial<BodyType>).start_time;
         delete (body as Partial<BodyType>).end_time;
         delete body.advisor;
@@ -235,6 +250,7 @@ Deno.serve(withCors(async (req: Request) => {
         start_time: string;
         end_time: string;
         organization_id: number;
+        outside_school: boolean;
         rooms: {
             id: number;
             name: string;
@@ -294,6 +310,7 @@ Deno.serve(withCors(async (req: Request) => {
         updated.description !== existingMeeting.description ||
         (updated.advisor ?? null) !== (existingMeeting.advisor ?? null) ||
         (updated.rooms?.id ?? null) !== (existingMeeting.room_id ?? null) ||
+        updated.outside_school !== existingMeeting.outside_school ||
         new Date(updated.start_time).getTime() !==
             new Date(existingMeeting.start_time).getTime() ||
         new Date(updated.end_time).getTime() !==
@@ -316,6 +333,7 @@ Deno.serve(withCors(async (req: Request) => {
     /* a host's move carries its co-hosts along, so tell their members too */
     const moved = (updated.rooms?.id ?? null) !==
             (existingMeeting.room_id ?? null) ||
+        updated.outside_school !== existingMeeting.outside_school ||
         new Date(updated.start_time).getTime() !==
             new Date(existingMeeting.start_time).getTime() ||
         new Date(updated.end_time).getTime() !==

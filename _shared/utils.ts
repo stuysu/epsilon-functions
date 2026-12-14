@@ -38,6 +38,23 @@ const BCC_CHUNK = 50;
 /* messages in flight at once */
 export const SEND_CONCURRENCY = 10;
 
+/* outside_school is optional; an outside meeting has no room */
+export const outsideSchoolProblem = (body: {
+    outside_school?: unknown;
+    room_id?: unknown;
+}) => {
+    if (
+        body.outside_school !== undefined &&
+        typeof body.outside_school !== 'boolean'
+    ) {
+        return 'Invalid meeting location.';
+    }
+    if (body.outside_school === true && body.room_id != null) {
+        return "A meeting outside of school can't have a room.";
+    }
+    return '';
+};
+
 export const roomRequiresAdvisor = (
     room?: { approval_required?: boolean | null } | null,
 ) => room?.approval_required === true;

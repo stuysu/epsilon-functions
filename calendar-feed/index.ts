@@ -16,6 +16,7 @@ type MeetingRow = {
     start_time: string;
     end_time: string;
     updated_at: string | null;
+    outside_school: boolean;
     rooms: { name: string; floor: number | null } | null;
     organizations: { name: string; url: string };
 };
@@ -27,6 +28,7 @@ const MEETING_COLUMNS = `
     start_time,
     end_time,
     updated_at,
+    outside_school,
     rooms ( name, floor ),
     organizations!inner ( name, url )
 `;
@@ -73,7 +75,9 @@ const toEvent = (meeting: MeetingRow, withClub: boolean): IcsEvent => {
             : meeting.title,
         description: [meeting.description?.trim(), clubPage]
             .filter(Boolean).join('\n\n'),
-        location: room
+        location: meeting.outside_school
+            ? 'Outside of School'
+            : room
             ? room.floor != null
                 ? `Room ${room.name} (floor ${room.floor})`
                 : `Room ${room.name}`

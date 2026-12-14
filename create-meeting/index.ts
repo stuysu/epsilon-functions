@@ -6,6 +6,7 @@ import {
     isSiteAdmin,
     isValidMeeting,
     MEETING_CAP_CODE,
+    outsideSchoolProblem,
     sendOrgEmail,
 } from '../_shared/utils.ts';
 import supabaseAdmin from '../_shared/supabaseAdmin.ts';
@@ -24,6 +25,7 @@ type BodyType = {
     title: string;
     description: string;
     room_id?: number | null;
+    outside_school?: boolean;
     start_time: string;
     end_time: string;
     advisor?: string | null;
@@ -36,6 +38,7 @@ const returnSelect = `
             advisor,
             start_time,
             end_time,
+            outside_school,
             rooms (
                 id,
                 name,
@@ -59,6 +62,8 @@ Deno.serve(withCors(async (req: Request) => {
     ) {
         return new Response('Invalid room.', { status: 400 });
     }
+    const locationError = outsideSchoolProblem(bodyJson);
+    if (locationError) return new Response(locationError, { status: 400 });
     if (
         bodyJson.advisor !== undefined && bodyJson.advisor !== null &&
         typeof bodyJson.advisor !== 'string'
@@ -82,6 +87,7 @@ Deno.serve(withCors(async (req: Request) => {
         title: bodyJson.title.trim(),
         description: bodyJson.description ?? '',
         room_id: bodyJson.room_id,
+        outside_school: bodyJson.outside_school === true,
         start_time: bodyJson.start_time,
         end_time: bodyJson.end_time,
         advisor: advisor,
@@ -197,6 +203,7 @@ Deno.serve(withCors(async (req: Request) => {
         advisor: string | null;
         start_time: string;
         end_time: string;
+        outside_school: boolean;
         rooms: {
             id: number;
             name: string;
@@ -211,6 +218,7 @@ Deno.serve(withCors(async (req: Request) => {
                 title: body.title,
                 description: body.description,
                 room_id: body.room_id,
+                outside_school: body.outside_school,
                 start_time: body.start_time,
                 end_time: body.end_time,
                 advisor: body.advisor,
