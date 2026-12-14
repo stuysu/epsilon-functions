@@ -77,8 +77,13 @@ type MeetingDetails = {
     start_time: string;
     end_time: string;
     advisor?: string | null;
+    outside_school?: boolean;
     rooms?: { name: string } | null;
 };
+
+/* from the Club Regulations; the site shows the same text */
+export const OUTSIDE_SCHOOL_NOTICE =
+    'For meetings outside of school, the registered faculty advisor must receive approval from clubpub@stuysu.org and COSA Mr. Polazzo (MPolazz@schools.nyc.gov, Room 260). Without approval, the event is not school-sponsored; and consequently, the school is not responsible for the event. Please see epsilon.stuysu.org/rules for more information.';
 
 /* the details email for a scheduled, updated or cancelled meeting */
 export const meetingEmailText = (news: string, meeting: MeetingDetails) =>
@@ -88,5 +93,11 @@ Title: ${meeting.title}
 Description: ${meeting.description}
 Start Date: ${formatNewYork(meeting.start_time)}
 End Date: ${formatNewYork(meeting.end_time)}
-Room: ${meeting.rooms?.name || 'Virtual'}
-Advisor: ${meeting.advisor || 'None'}` + footer;
+Room: ${
+        meeting.outside_school
+            ? 'Outside of School'
+            : meeting.rooms?.name || 'Virtual'
+    }
+Advisor: ${meeting.advisor || 'None'}${
+        meeting.outside_school ? `\n\n${OUTSIDE_SCHOOL_NOTICE}` : ''
+    }` + footer;

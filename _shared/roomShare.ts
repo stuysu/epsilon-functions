@@ -16,11 +16,12 @@ export type ShareMeeting = {
     end_time: string;
     advisor?: string | null;
     host_meeting_id?: number | null;
+    outside_school?: boolean;
     rooms?: { name: string } | null;
 };
 
 export const SHARE_MEETING_SELECT =
-    'id, organization_id, title, description, start_time, end_time, advisor, host_meeting_id, rooms ( id, name )';
+    'id, organization_id, title, description, start_time, end_time, advisor, host_meeting_id, outside_school, rooms ( id, name )';
 
 export const fetchClubs = async (ids: number[]): Promise<Map<number, Club>> => {
     const clubs = new Map<number, Club>();
@@ -46,7 +47,11 @@ export const fetchShareMeetings = async (
 
 const when = (meeting: ShareMeeting) =>
     `${formatNewYork(meeting.start_time)}${
-        meeting.rooms?.name ? ` in room ${meeting.rooms.name}` : ''
+        meeting.outside_school
+            ? ' outside of school'
+            : meeting.rooms?.name
+            ? ` in room ${meeting.rooms.name}`
+            : ''
     }`;
 
 const schedulerLink = (club?: Club) =>
