@@ -57,3 +57,22 @@ Deno.test('emailDocument escapes the title', () => {
         '<h1 dir="auto" style="font-size:22px;margin:0 0 12px">A &amp; &lt;B&gt;</h1>',
     ));
 });
+
+Deno.test('markdownToHtml keeps editor colors and unwraps alignment', () => {
+    const html = markdownToHtml(
+        '<div style="text-align: center">\n  ## Welcome\n\n  A <span style="color: #e5484d;">red</span> and <span style="background-color: #fcb90055;">lit</span> word\n</div>',
+    );
+    ok(html.includes('<span style="color:#e5484d">red</span>'));
+    ok(html.includes('background-color:rgba(252,185,0,0.33)'));
+    ok(html.includes('Welcome</h3>'));
+    ok(!html.includes('text-align'));
+});
+
+Deno.test('markdownToHtml drops unsafe styles and stray span tags', () => {
+    const html = markdownToHtml(
+        '<span style="color: red; background-image: url(x)">x</span> </span>',
+    );
+    ok(!html.includes('url('));
+    ok(!html.includes('color:red'));
+    ok(html.includes('&lt;/span&gt;'));
+});

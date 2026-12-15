@@ -1,9 +1,9 @@
 import { withCors } from '../_shared/cors.ts';
 import {
+    canManageClubs,
     checkAdvisor,
     ERR_MAX_ROOMS,
     isApprovedClub,
-    isSiteAdmin,
     isValidMeeting,
     MEETING_CAP_CODE,
     outsideSchoolProblem,
@@ -111,7 +111,7 @@ Deno.serve(withCors(async (req: Request) => {
     }
 
     /* the insert below skips RLS, so check the caller's role here */
-    if (!(await isSiteAdmin(user.email))) {
+    if (!(await canManageClubs(user.email))) {
         const { data: leaderMembership, error: membershipError } =
             await supabaseAdmin
                 .from('memberships')

@@ -407,6 +407,7 @@ export const RESERVED_PATHS = [
     'profile',
     'vote',
     'invites',
+    'apply',
 ];
 
 /* A picture the site uploaded for this club: <base>/storage/v1/object/public/

@@ -38,3 +38,12 @@ Deno.test('truncate never splits an emoji', () => {
     ok(!/[\uD800-\uDBFF]…$/.test(cut));
     eq(truncate('short'), 'short');
 });
+
+Deno.test('markdownToText drops editor color and alignment tags', () => {
+    eq(
+        markdownToText(
+            '<div style="text-align: center">\n  ## Hi\n\n  <span style="color: #e5484d;">red</span>\n</div>',
+        ).trim(),
+        'Hi\n\nred',
+    );
+});

@@ -1,4 +1,4 @@
-import { isSiteAdmin, sendOrgEmail } from '../_shared/utils.ts';
+import { canManageClubs, sendOrgEmail } from '../_shared/utils.ts';
 import { withCors } from '../_shared/cors.ts';
 import { getCaller } from '../_shared/auth.ts';
 import { footer, IT_EMAIL } from '../_shared/strings.ts';
@@ -24,7 +24,7 @@ Deno.serve(withCors(async (req: Request) => {
     if (caller instanceof Response) return caller;
     const { client: supabaseClient, authUser: user, user: siteUser } = caller;
 
-    if (!(await isSiteAdmin(user.email))) {
+    if (!(await canManageClubs(user.email))) {
         return new Response('Permission denied.', { status: 403 });
     }
 

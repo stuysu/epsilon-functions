@@ -1,4 +1,4 @@
-import { isSiteAdmin } from '../_shared/utils.ts';
+import { canManageClubs } from '../_shared/utils.ts';
 import { withCors } from '../_shared/cors.ts';
 import { getCaller } from '../_shared/auth.ts';
 import supabaseAdmin from '../_shared/supabaseAdmin.ts';
@@ -89,7 +89,7 @@ Deno.serve(withCors(async (req: Request) => {
     if (leaderError) {
         return new Response('Failed to check your role.', { status: 500 });
     }
-    if (!leader?.length && !(await isSiteAdmin(email))) {
+    if (!leader?.length && !(await canManageClubs(email))) {
         return new Response(
             "Only this Club's leaders can edit its charter.",
             { status: 403 },

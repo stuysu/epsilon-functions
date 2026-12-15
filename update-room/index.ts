@@ -50,7 +50,7 @@ Deno.serve(withCors(async (req: Request) => {
     if (caller instanceof Response) return caller;
 
     /* saves the room and, only for days taken off it, cancels the meetings
-       that can't stay (the function checks the caller is a site admin) */
+       that can't stay (the function checks the caller can manage clubs) */
     const { data, error } = await caller.client.rpc('update_room', {
         target_room: room_id,
         room_name: name,

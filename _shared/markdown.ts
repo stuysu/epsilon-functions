@@ -9,6 +9,24 @@ const PAIRED = /(\*\*|__|==|~~)(?=\S)([^\n]{0,1000}?\S)\1/g;
 const unwrapPaired = (_: string, _marker: string, inner: string): string =>
     inner.replace(PAIRED, unwrapPaired);
 
+// Alignment blocks from the editor: mail apps handle alignment unevenly, so
+// the wrapper goes and the markdown inside is read as usual.
+export const unwrapAlignment = (source: string): string =>
+    source.replace(
+        /<div style="text-align: ?[a-z]+;?">([\s\S]*?)<\/div>/g,
+        (_match, inner: string) => {
+            const lines = inner.replace(/^\n+|\s+$/g, '').split('\n');
+            const indent = Math.min(
+                ...lines.filter((line) => line.trim()).map((line) =>
+                    line.match(/^ */)![0].length
+                ),
+            );
+            return `\n\n${
+                lines.map((line) => line.slice(indent)).join('\n')
+            }\n\n`;
+        },
+    );
+
 // Cut long posts short without splitting an emoji in half.
 export const truncate = (text: string): string => {
     if (text.length <= MAX_LENGTH) return text;
@@ -19,7 +37,7 @@ export const truncate = (text: string): string => {
 };
 
 export const markdownToText = (markdown: string): string => {
-    const source = truncate(markdown.replaceAll(MARK, ''));
+    const source = unwrapAlignment(truncate(markdown.replaceAll(MARK, '')));
 
     // set escaped characters aside so they aren't read as syntax
     const escaped: string[] = [];
@@ -29,8 +47,13 @@ export const markdownToText = (markdown: string): string => {
     );
 
     return text
-        // underline/highlight tags the editor writes
-        .replace(/<\/?(u|mark)>/g, '')
+        // underline/highlight tags, color spans and alignment blocks the
+        // editor writes
+        .replace(/<\/?(u|mark)>|<span style="[^"<>]*">|<\/span>/g, '')
+        .replace(
+            /^[ \t]*<div style="text-align: ?[a-z]+;?">[ \t]*$|^[ \t]*<\/div>[ \t]*$/gm,
+            '',
+        )
         // headings
         .replace(/^#{1,6}[ \t]+/gm, '')
         // code fences and inline code

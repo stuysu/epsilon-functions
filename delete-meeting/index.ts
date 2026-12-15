@@ -1,5 +1,5 @@
 import { withCors } from '../_shared/cors.ts';
-import { isSiteAdmin, sendOrgEmail } from '../_shared/utils.ts';
+import { canManageClubs, sendOrgEmail } from '../_shared/utils.ts';
 import supabaseAdmin from '../_shared/supabaseAdmin.ts';
 import { getCaller } from '../_shared/auth.ts';
 import { meetingEmailText } from '../_shared/emails.ts';
@@ -48,7 +48,7 @@ Deno.serve(withCors(async (req: Request) => {
         return new Response('Meeting not found.', { status: 404 });
     }
 
-    /* only club leaders, advisors or site admins may delete (mirrors RLS) */
+    /* only club leaders, advisors, site admins or Clubs staff may delete (mirrors RLS) */
     const { data: orgAdminRows, error: orgAdminError } = await supabaseAdmin
         .from('memberships')
         .select('id, users!inner ( email )')
@@ -62,7 +62,7 @@ Deno.serve(withCors(async (req: Request) => {
         return new Response('Error checking permissions.', { status: 500 });
     }
 
-    const siteAdmin = await isSiteAdmin(user.email);
+    const siteAdmin = await canManageClubs(user.email);
     if (!orgAdminRows?.length && !siteAdmin) {
         return new Response('Permission denied.', { status: 403 });
     }

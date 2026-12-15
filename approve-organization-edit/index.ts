@@ -1,4 +1,4 @@
-import { isSiteAdmin, sendOrgEmail } from '../_shared/utils.ts';
+import { canManageClubs, sendOrgEmail } from '../_shared/utils.ts';
 import { withCors } from '../_shared/cors.ts';
 import { getCaller } from '../_shared/auth.ts';
 import supabaseAdmin from '../_shared/supabaseAdmin.ts';
@@ -46,8 +46,8 @@ Deno.serve(withCors(async (req: Request) => {
     if (caller instanceof Response) return caller;
     const { client: supabaseClient, authUser: user, user: siteUser } = caller;
 
-    /* only site admins review charter edits */
-    if (!(await isSiteAdmin(user.email))) {
+    /* only site admins and Clubs staff review charter edits */
+    if (!(await canManageClubs(user.email))) {
         return new Response('User is unauthorized.', { status: 403 });
     }
 
