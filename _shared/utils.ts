@@ -165,12 +165,13 @@ export const isApprovedClub = async (orgId: number) => {
     return data?.state === 'UNLOCKED' || data?.state === 'ADMIN';
 };
 
-export const isSiteAdmin = async (email?: string | null) => {
+/* site admins and CLUBS staff */
+export const canManageClubs = async (email?: string | null) => {
     if (!email) return false;
     const { data, error } = await supabaseAdmin
         .from('permissions')
         .select('permission, users!inner ( email )')
-        .eq('permission', 'ADMIN')
+        .in('permission', ['ADMIN', 'CLUBS'])
         .eq('users.email', email)
         .limit(1);
     return !error && !!data && data.length > 0;

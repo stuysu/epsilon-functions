@@ -5,7 +5,7 @@
 import MarkdownIt from 'markdown-it';
 import markPlugin from 'markdown-it-mark';
 import { escapeHtml, siteUrl } from './strings.ts';
-import { markdownToText, truncate } from './markdown.ts';
+import { markdownToText, truncate, unwrapAlignment } from './markdown.ts';
 
 // Gmail hides anything past 102 KB behind "View entire message".
 const MAX_HTML = 90000;
@@ -113,6 +113,29 @@ const tableCells = (source: string) => {
     return cells;
 };
 
+const HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
+// only hex colors survive; see-through ones become rgba, which mail apps read
+const emailColors = (style: string) =>
+    style
+        .split(';')
+        .map((rule) => rule.split(':').map((part) => part.trim().toLowerCase()))
+        .flatMap(([property, value]) => {
+            const hex = HEX.exec(value ?? '');
+            if (
+                !hex ||
+                (property !== 'color' && property !== 'background-color')
+            ) {
+                return [];
+            }
+            if (!hex[2]) return [`${property}:#${hex[1]}`];
+            const [r, g, b] = [0, 2, 4].map((i) =>
+                parseInt(hex[1].slice(i, i + 2), 16)
+            );
+            const alpha = (parseInt(hex[2], 16) / 255).toFixed(2);
+            return [`${property}:rgba(${r},${g},${b},${alpha})`];
+        })
+        .join(';');
+
 const createRenderer = () => {
     const md = new MarkdownIt('default', {
         html: false,
@@ -124,6 +147,27 @@ const createRenderer = () => {
     // punycode as written so lookalike domains stay visible.
     md.linkify.set({ fuzzyLink: false });
     md.normalizeLinkText = (text) => text;
+
+    // Text and highlight colors from the editor, as styled spans.
+    const colorSpan = /<span style="([^"<>]{0,200})">|<\/span>/iy;
+    md.inline.ruler.before('html_inline', 'color_spans', (state, silent) => {
+        if (state.src.charCodeAt(state.pos) !== 0x3c) return false;
+        colorSpan.lastIndex = state.pos;
+        const match = colorSpan.exec(state.src);
+        if (!match) return false;
+        const env = state.env as { spans?: number };
+        const opening = match[1] !== undefined;
+        // a stray closing tag stays as text
+        if (!opening && !env.spans) return false;
+        if (!silent) {
+            env.spans = (env.spans ?? 0) + (opening ? 1 : -1);
+            state.push('html_inline', '', 0).content = opening
+                ? `<span style="${escapeHtml(emailColors(match[1]))}">`
+                : '</span>';
+        }
+        state.pos += match[0].length;
+        return true;
+    });
 
     // The editor writes underline as <u>; it and <mark> are the only tags kept.
     const allowedTag = /<\/?(u|mark)>/iy;
@@ -272,11 +316,11 @@ const mdWithoutTables = createRenderer().disable('table');
 
 // title: the post title, so a first heading repeating it is dropped
 export const markdownToHtml = (markdown: string, title?: string): string => {
-    const source = truncate(markdown);
+    const source = unwrapAlignment(truncate(markdown));
     const renderer = tableCells(source) > MAX_TABLE_CELLS
         ? mdWithoutTables
         : md;
-    const html = renderer.render(source, { title });
+    const html = renderer.render(source, { title, spans: 0 });
     return html.length > MAX_HTML ? textToHtml(markdownToText(markdown)) : html;
 };
 

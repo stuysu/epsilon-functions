@@ -1,4 +1,4 @@
-import { isSiteAdmin } from '../_shared/utils.ts';
+import { canManageClubs } from '../_shared/utils.ts';
 import { withCors } from '../_shared/cors.ts';
 import { getCaller } from '../_shared/auth.ts';
 import { isId, readJson, rpcErrorResponse } from '../_shared/http.ts';
@@ -14,8 +14,8 @@ Deno.serve(withCors(async (req: Request) => {
     const caller = await getCaller(req);
     if (caller instanceof Response) return caller;
 
-    if (!(await isSiteAdmin(caller.authUser.email))) {
-        return new Response('Only site admins can block rooms.', {
+    if (!(await canManageClubs(caller.authUser.email))) {
+        return new Response('You need the Clubs permission to block rooms.', {
             status: 403,
         });
     }

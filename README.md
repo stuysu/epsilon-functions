@@ -69,6 +69,24 @@ the `SUPABASE_*` ones itself.
 Dependabot can't update Deno imports, only the Actions versions. Bump
 `deno.json` imports by hand and commit the updated `deno.lock`.
 
+## SU Applications: apply-notify
+
+Sends the emails queued by migration 067: "You have an update" when organizers
+message a student's ID or post to everyone, and "Your result is ready" on
+release. Each email names the application and links to it; the update and the
+result stay on Epsilon. One email per person per run. The site calls it after
+organizers send a message or release results; any signed-in user can call it,
+and it only sends what is already queued.
+
+It uses the service role key to claim the queue. Like apply-email-viewers it
+only sends with `APPLY_EMAIL_MODE=send`; otherwise it is a dry run that leaves
+the queue as it was. Deploy after migration 067.
+
+```bash
+deno test apply-notify/handler_test.ts
+deno check apply-notify/index.ts
+```
+
 ## SU Applications: apply-email-viewers
 
 POST a JSON body containing `application_id`, `subject`, `body`, and optionally
@@ -109,7 +127,7 @@ from localhost or 127.0.0.1. Actual SMTP sending has not been tested yet.
 
 ### Deploy order and verification
 
-Complete migration 055, the `apply` bucket/policies and approved permission grants
+Complete migration 067, the `apply` bucket/policies and approved permission grants
 before deploying this function. The existing contributor guide describes a
 `master` webhook deployment into the functions volume (historically
 `/srv/supabase/supabase/docker/volumes/functions`); the owner must verify that

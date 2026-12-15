@@ -25,7 +25,7 @@ Deno.serve(withCors(async (req: Request) => {
     if (caller instanceof Response) return caller;
 
     /* cancels the room's upcoming meetings, detaches the rest and deletes
-       it in one transaction (the function checks the caller is a site admin) */
+       it in one transaction (the function checks the caller can manage clubs) */
     const { data, error } = await caller.client.rpc('delete_room', {
         target_room: room_id,
     });

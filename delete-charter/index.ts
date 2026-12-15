@@ -9,7 +9,7 @@ const GONE = 'This charter no longer exists.';
 
 /* Deletes a charter and its pictures (a plain row delete leaves them in
    storage). RLS decides who may: its creator while PENDING or REJECTED, or a
-   site admin. */
+   site admin or Clubs staff. */
 Deno.serve(withCors(async (req: Request) => {
     const body = await readJson(req);
     const organizationId = body?.organization_id;

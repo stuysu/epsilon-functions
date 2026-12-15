@@ -1,6 +1,10 @@
 import { withCors } from '../_shared/cors.ts';
 import { getCaller } from '../_shared/auth.ts';
-import { isApprovedClub, isSiteAdmin, sendOrgEmail } from '../_shared/utils.ts';
+import {
+    canManageClubs,
+    isApprovedClub,
+    sendOrgEmail,
+} from '../_shared/utils.ts';
 import {
     dbErrorStatus,
     isId,
@@ -55,7 +59,7 @@ Deno.serve(withCors(async (req: Request) => {
     if (approved === null) {
         return new Response('Failed to check the club.', { status: 500 });
     }
-    if (!approved && !(await isSiteAdmin(user.email))) {
+    if (!approved && !(await canManageClubs(user.email))) {
         return new Response('Only approved Clubs can post.', {
             status: 403,
         });

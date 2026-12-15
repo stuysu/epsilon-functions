@@ -1,4 +1,4 @@
-import { isSiteAdmin } from '../_shared/utils.ts';
+import { canManageClubs } from '../_shared/utils.ts';
 import { withCors } from '../_shared/cors.ts';
 import { getCaller } from '../_shared/auth.ts';
 import { isId, readJson, rpcErrorResponse } from '../_shared/http.ts';
@@ -14,11 +14,14 @@ Deno.serve(withCors(async (req: Request) => {
     if (caller instanceof Response) return caller;
     const { client: supabaseClient, authUser: user, user: siteUser } = caller;
 
-    /* only site admins may force reserve (RLS alone would let club admins insert) */
-    if (!(await isSiteAdmin(user.email))) {
-        return new Response('Only site admins can force reserve rooms.', {
-            status: 403,
-        });
+    /* only site admins and Clubs staff may force reserve (RLS alone would let club admins insert) */
+    if (!(await canManageClubs(user.email))) {
+        return new Response(
+            'You need the Clubs permission to force reserve rooms.',
+            {
+                status: 403,
+            },
+        );
     }
 
     const body = await readJson(req);

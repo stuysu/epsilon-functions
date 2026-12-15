@@ -1,9 +1,9 @@
 import { withCors } from '../_shared/cors.ts';
 import {
+    canManageClubs,
     checkAdvisor,
     ERR_MAX_ROOMS,
     isApprovedClub,
-    isSiteAdmin,
     isValidMeeting,
     MEETING_CAP_CODE,
     outsideSchoolProblem,
@@ -143,7 +143,7 @@ Deno.serve(withCors(async (req: Request) => {
         );
     }
 
-    const siteAdmin = await isSiteAdmin(user.email);
+    const siteAdmin = await canManageClubs(user.email);
     if (!siteAdmin) {
         const { data: adminMembership, error: membershipError } =
             await supabaseAdmin

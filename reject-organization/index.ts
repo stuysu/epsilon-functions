@@ -2,7 +2,7 @@ import Transport from '../_shared/emailTransport.ts';
 import { withCors } from '../_shared/cors.ts';
 import { fetchAllRows } from '../_shared/rows.ts';
 import { getCaller } from '../_shared/auth.ts';
-import { isSiteAdmin } from '../_shared/utils.ts';
+import { canManageClubs } from '../_shared/utils.ts';
 import { footer, siteUrl } from '../_shared/strings.ts';
 import { isId, readJson } from '../_shared/http.ts';
 import { logAdminAction } from '../_shared/adminLog.ts';
@@ -19,7 +19,7 @@ Deno.serve(withCors(async (req: Request) => {
     if (caller instanceof Response) return caller;
     const { client: supabaseClient, authUser: user, user: siteUser } = caller;
 
-    if (!(await isSiteAdmin(user.email))) {
+    if (!(await canManageClubs(user.email))) {
         return new Response('Permission denied.', { status: 403 });
     }
 
