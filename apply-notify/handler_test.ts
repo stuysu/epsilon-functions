@@ -1,4 +1,7 @@
-import { assertEquals, assertStringIncludes } from 'jsr:@std/assert';
+import { deepStrictEqual as assertEquals, ok } from 'node:assert/strict';
+
+const assertStringIncludes = (actual: string, expected: string) =>
+    ok(actual.includes(expected), `expected text to include ${expected}`);
 import {
     buildMessages,
     Claimed,
