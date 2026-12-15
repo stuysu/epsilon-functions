@@ -22,8 +22,8 @@ export type Message = {
 export type Dependencies = {
     // the signed-in caller, or null
     authenticate: (req: Request) => Promise<boolean>;
-    claim: (limit: number) => Promise<Claimed[]>;
-    unclaim: (ids: number[]) => Promise<void>;
+    claim: (claim: string, limit: number) => Promise<Claimed[]>;
+    finish: (claim: string, sent: number[]) => Promise<void>;
     dryRun: boolean;
     openTransport: () => Promise<{
         send: (to: string, subject: string, text: string) => Promise<void>;
@@ -34,8 +34,7 @@ export type Dependencies = {
     ) => void;
 };
 
-const BATCH = 200;
-const ROUNDS = 5;
+const BATCH = 25;
 
 // one email per person, listing each application once
 export function buildMessages(rows: Claimed[]): Message[] {
@@ -97,52 +96,59 @@ export function createHandler(
         if (!(await deps.authenticate(req))) {
             return json(401, { error: 'Authentication required' });
         }
+        const claim = crypto.randomUUID();
+        const sent: number[] = [];
         let emails = 0;
-        let notifications = 0;
-        let transport:
-            | Awaited<ReturnType<Dependencies['openTransport']>>
-            | null = null;
         try {
-            for (let round = 0; round < ROUNDS; round++) {
-                const rows = await deps.claim(BATCH);
-                if (!rows.length) break;
-                notifications += rows.length;
+            const rows = await deps.claim(claim, BATCH);
+            if (!rows.length) {
+                return json(200, {
+                    sent: 0,
+                    dry_run: deps.dryRun,
+                    more: false,
+                });
+            }
+            try {
                 const messages = buildMessages(rows);
                 if (deps.dryRun) {
-                    emails += messages.length;
-                    // nothing was sent, so the next real run sends them
-                    await deps.unclaim(rows.map((row) => row.id));
-                    break;
+                    deps.log({
+                        emails: messages.length,
+                        notifications: rows.length,
+                        dry_run: true,
+                    });
+                    return json(200, { sent: 0, dry_run: true, more: false });
                 }
-                transport ??= await deps.openTransport();
-                const failed: number[] = [];
-                for (const message of messages) {
-                    try {
-                        await transport.send(
-                            message.to,
-                            message.subject,
-                            message.text,
-                        );
-                        emails++;
-                    } catch {
-                        failed.push(...message.ids);
-                    }
+                const transport = await deps.openTransport();
+                try {
+                    await Promise.all(messages.map(async (message) => {
+                        try {
+                            await transport.send(
+                                message.to,
+                                message.subject,
+                                message.text,
+                            );
+                            sent.push(...message.ids);
+                            emails++;
+                        } catch {
+                            // Unconfirmed rows stay pending.
+                        }
+                    }));
+                } finally {
+                    transport.close();
                 }
-                if (failed.length) {
-                    await deps.unclaim(failed);
-                    break;
-                }
-                if (rows.length < BATCH) break;
+            } finally {
+                await deps.finish(claim, sent);
             }
+            if (sent.length !== rows.length) {
+                return json(502, { error: 'Some emails failed', sent: emails });
+            }
+            return json(200, {
+                sent: emails,
+                dry_run: false,
+                more: rows.length === BATCH,
+            });
         } catch {
             return json(500, { error: 'Sending failed', sent: emails });
-        } finally {
-            transport?.close();
         }
-        if (deps.dryRun) deps.log({ emails, notifications, dry_run: true });
-        return json(200, {
-            sent: deps.dryRun ? 0 : emails,
-            dry_run: deps.dryRun,
-        });
     };
 }

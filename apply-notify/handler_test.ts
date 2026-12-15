@@ -57,9 +57,11 @@ const deps = (
         unclaimed,
         dryRun: false,
         authenticate: () => Promise.resolve(true),
-        claim: () => Promise.resolve(queue.shift() ?? []),
-        unclaim: (ids) => {
-            unclaimed.push(...ids);
+        claim: () => Promise.resolve(queue[0] ?? []),
+        finish: (_, sentIds) => {
+            for (const { id } of queue.shift() ?? []) {
+                if (!sentIds.includes(id)) unclaimed.push(id);
+            }
             return Promise.resolve();
         },
         openTransport: () =>

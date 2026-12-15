@@ -13,18 +13,23 @@ Deno.serve(createHandler({
     async authenticate(req) {
         return !((await getCaller(req)) instanceof Response);
     },
-    async claim(limit) {
+    async claim(claim, limit) {
         const { data, error } = await supabaseAdmin.rpc(
             'claim_application_notifications',
-            { p_limit: limit },
+            { p_claim: claim, p_limit: limit },
         );
         if (error) throw new Error('claim failed');
         return (data ?? []) as Claimed[];
     },
-    async unclaim(ids) {
-        await supabaseAdmin.rpc('unclaim_application_notifications', {
-            p_ids: ids,
-        });
+    async finish(claim, sent) {
+        const { error } = await supabaseAdmin.rpc(
+            'finish_application_notifications',
+            {
+                p_claim: claim,
+                p_sent: sent,
+            },
+        );
+        if (error) throw new Error('finish failed');
     },
     async openTransport() {
         const { pooledTransport } = await import(
@@ -33,14 +38,12 @@ Deno.serve(createHandler({
         const pool = pooledTransport();
         const from = Deno.env.get('NODEMAILER_FROM')!;
         return {
-            send: (to, subject, text) =>
-                new Promise<void>((resolve, reject) =>
-                    pool.sendMail({ from, to, subject, text }, (
-                        error: Error | null,
-                    ) => error
-                        ? reject(new Error('Email delivery failed'))
-                        : resolve())
-                ),
+            send: async (to, subject, text) => {
+                const info = await pool.sendMail({ from, to, subject, text });
+                if (info.rejected?.length) {
+                    throw new Error('Email delivery failed');
+                }
+            },
             close: () => pool.close(),
         };
     },

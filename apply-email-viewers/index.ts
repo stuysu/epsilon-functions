@@ -51,14 +51,18 @@ Deno.serve(createHandler({
         const pool = pooledTransport();
         const from = Deno.env.get('NODEMAILER_FROM')!;
         return {
-            sendBatch: (bcc, subject, text) =>
-                new Promise<void>((resolve, reject) =>
-                    pool.sendMail({ from, to: from, bcc, subject, text }, (
-                        error: Error | null,
-                    ) => error
-                        ? reject(new Error('Email delivery failed'))
-                        : resolve())
-                ),
+            sendBatch: async (bcc, subject, text) => {
+                const info = await pool.sendMail({
+                    from,
+                    to: from,
+                    bcc,
+                    subject,
+                    text,
+                });
+                if (info.rejected?.length) {
+                    throw new Error('Email delivery failed');
+                }
+            },
             close: () => pool.close(),
         };
     },

@@ -74,13 +74,18 @@ Dependabot can't update Deno imports, only the Actions versions. Bump
 Sends the emails queued by migration 067: "You have an update" when organizers
 message a student's ID or post to everyone, and "Your result is ready" on
 release. Each email names the application and links to it; the update and the
-result stay on Epsilon. One email per person per run. The site calls it after
+result stay on Epsilon. One email per person per batch. The site calls it after
 organizers send a message or release results; any signed-in user can call it,
 and it only sends what is already queued.
 
 It uses the service role key to claim the queue. Like apply-email-viewers it
 only sends with `APPLY_EMAIL_MODE=send`; otherwise it is a dry run that leaves
-the queue as it was. Deploy after migration 067.
+the queue pending. Deploy after migration 067.
+
+The site requests batches of 25 until the queue drains. Failed sends stay
+pending. Interrupted claims expire after ten minutes and can be retried by
+the next invocation. SMTP acceptance followed by a crash before confirmation
+can cause a duplicate email.
 
 ```bash
 deno test apply-notify/handler_test.ts
