@@ -22,7 +22,7 @@ export type Message = {
 export type Dependencies = {
     // the signed-in caller, or null
     authenticate: (req: Request) => Promise<boolean>;
-    claim: (claim: string, limit: number) => Promise<Claimed[]>;
+    claim: (claim: string, limit: number, after: number) => Promise<Claimed[]>;
     finish: (claim: string, sent: number[]) => Promise<void>;
     dryRun: boolean;
     openTransport: () => Promise<{
@@ -100,7 +100,18 @@ export function createHandler(
         const sent: number[] = [];
         let emails = 0;
         try {
-            const rows = await deps.claim(claim, BATCH);
+            const body = req.body ? await req.json().catch(() => null) : {};
+            if (!body || typeof body !== 'object' || Array.isArray(body)) {
+                return json(400, { error: 'Invalid request body' });
+            }
+            const after = body.after ?? 0;
+            if (
+                !Number.isSafeInteger(after) || after < 0 || after > 2147483647
+            ) return json(400, { error: 'Invalid cursor' });
+            const rows = await deps.claim(claim, BATCH, after);
+            const next = rows.length === BATCH
+                ? Math.max(...rows.map((row) => row.id))
+                : null;
             if (!rows.length) {
                 return json(200, {
                     sent: 0,
@@ -140,12 +151,17 @@ export function createHandler(
                 await deps.finish(claim, sent);
             }
             if (sent.length !== rows.length) {
-                return json(502, { error: 'Some emails failed', sent: emails });
+                return json(502, {
+                    error: 'Some emails failed',
+                    sent: emails,
+                    next,
+                });
             }
             return json(200, {
                 sent: emails,
                 dry_run: false,
-                more: rows.length === BATCH,
+                more: next !== null,
+                next,
             });
         } catch {
             return json(500, { error: 'Sending failed', sent: emails });

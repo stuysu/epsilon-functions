@@ -13,10 +13,10 @@ Deno.serve(createHandler({
     async authenticate(req) {
         return !((await getCaller(req)) instanceof Response);
     },
-    async claim(claim, limit) {
+    async claim(claim, limit, after) {
         const { data, error } = await supabaseAdmin.rpc(
             'claim_application_notifications',
-            { p_claim: claim, p_limit: limit },
+            { p_claim: claim, p_limit: limit, p_after: after },
         );
         if (error) throw new Error('claim failed');
         return (data ?? []) as Claimed[];
