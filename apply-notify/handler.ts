@@ -20,7 +20,9 @@ export type Message = {
 };
 
 export type Dependencies = {
-    // the signed-in caller, or null
+    // the database's scheduled call
+    isWorker: (req: Request) => Promise<boolean>;
+    // a signed-in caller
     authenticate: (req: Request) => Promise<boolean>;
     claim: (claim: string, limit: number, after: number) => Promise<Claimed[]>;
     finish: (claim: string, sent: number[]) => Promise<void>;
@@ -35,6 +37,8 @@ export type Dependencies = {
 };
 
 const BATCH = 25;
+// the router stops a function after a minute
+const WORKER_BUDGET_MS = 35_000;
 
 // one email per person, listing each application once
 export function buildMessages(rows: Claimed[]): Message[] {
@@ -90,16 +94,58 @@ export function createHandler(
             status,
             headers: { ...headers, 'Content-Type': 'application/json' },
         });
-    return async (req: Request): Promise<Response> => {
-        if (req.method === 'OPTIONS') return new Response('ok', { headers });
-        if (req.method !== 'POST') return json(405, { error: 'POST only' });
-        if (!(await deps.authenticate(req))) {
-            return json(401, { error: 'Authentication required' });
-        }
+    // claims and sends one batch; next is where the following one starts
+    const sendBatch = async (after: number) => {
         const claim = crypto.randomUUID();
+        const rows = await deps.claim(claim, BATCH, after);
+        if (!rows.length) return { emails: 0, failed: false, next: null };
+        const next = rows.length === BATCH
+            ? Math.max(...rows.map((row) => row.id))
+            : null;
+        const messages = buildMessages(rows);
         const sent: number[] = [];
         let emails = 0;
         try {
+            if (deps.dryRun) {
+                deps.log({
+                    emails: messages.length,
+                    notifications: rows.length,
+                    dry_run: true,
+                });
+                return { emails: 0, failed: false, next: null };
+            }
+            const transport = await deps.openTransport();
+            try {
+                await Promise.all(messages.map(async (message) => {
+                    try {
+                        await transport.send(
+                            message.to,
+                            message.subject,
+                            message.text,
+                        );
+                        sent.push(...message.ids);
+                        emails++;
+                    } catch {
+                        // Unconfirmed rows stay pending.
+                    }
+                }));
+            } finally {
+                transport.close();
+            }
+        } finally {
+            await deps.finish(claim, sent);
+        }
+        return { emails, failed: sent.length !== rows.length, next };
+    };
+    return async (req: Request): Promise<Response> => {
+        if (req.method === 'OPTIONS') return new Response('ok', { headers });
+        if (req.method !== 'POST') return json(405, { error: 'POST only' });
+        let emails = 0;
+        try {
+            const worker = await deps.isWorker(req);
+            if (!worker && !(await deps.authenticate(req))) {
+                return json(401, { error: 'Authentication required' });
+            }
             const body = req.body ? await req.json().catch(() => null) : {};
             if (!body || typeof body !== 'object' || Array.isArray(body)) {
                 return json(400, { error: 'Invalid request body' });
@@ -108,49 +154,18 @@ export function createHandler(
             if (
                 !Number.isSafeInteger(after) || after < 0 || after > 2147483647
             ) return json(400, { error: 'Invalid cursor' });
-            const rows = await deps.claim(claim, BATCH, after);
-            const next = rows.length === BATCH
-                ? Math.max(...rows.map((row) => row.id))
-                : null;
-            if (!rows.length) {
-                return json(200, {
-                    sent: 0,
-                    dry_run: deps.dryRun,
-                    more: false,
-                });
+            const stop = Date.now() + WORKER_BUDGET_MS;
+            let batch = await sendBatch(after);
+            emails = batch.emails;
+            let failed = batch.failed;
+            // the database's own call keeps going; the site asks batch by batch
+            while (worker && batch.next !== null && Date.now() < stop) {
+                batch = await sendBatch(batch.next);
+                emails += batch.emails;
+                failed ||= batch.failed;
             }
-            try {
-                const messages = buildMessages(rows);
-                if (deps.dryRun) {
-                    deps.log({
-                        emails: messages.length,
-                        notifications: rows.length,
-                        dry_run: true,
-                    });
-                    return json(200, { sent: 0, dry_run: true, more: false });
-                }
-                const transport = await deps.openTransport();
-                try {
-                    await Promise.all(messages.map(async (message) => {
-                        try {
-                            await transport.send(
-                                message.to,
-                                message.subject,
-                                message.text,
-                            );
-                            sent.push(...message.ids);
-                            emails++;
-                        } catch {
-                            // Unconfirmed rows stay pending.
-                        }
-                    }));
-                } finally {
-                    transport.close();
-                }
-            } finally {
-                await deps.finish(claim, sent);
-            }
-            if (sent.length !== rows.length) {
+            const { next } = batch;
+            if (failed) {
                 return json(502, {
                     error: 'Some emails failed',
                     sent: emails,
@@ -159,7 +174,7 @@ export function createHandler(
             }
             return json(200, {
                 sent: emails,
-                dry_run: false,
+                dry_run: deps.dryRun,
                 more: next !== null,
                 next,
             });

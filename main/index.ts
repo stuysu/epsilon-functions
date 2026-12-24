@@ -30,8 +30,10 @@ const FUNCTIONS_DIR = '/home/deno/functions';
 /* function folders: lowercase letters, digits, - and _ (not _shared) */
 const SERVICE_NAME = /^[a-z0-9][a-z0-9_-]*$/;
 /* calendar apps send no JWT; export-voters checks the vote site's own token;
-   fetch-schedule is a public read used outside the site */
+   fetch-schedule is a public read used outside the site; apply-notify checks
+   the caller itself, since the database calls it without a JWT */
 const PUBLIC_FUNCTIONS = new Set([
+    'apply-notify',
     'calendar-feed',
     'export-voters',
     'fetch-schedule',

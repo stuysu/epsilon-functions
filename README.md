@@ -9,10 +9,10 @@ Each folder with an `index.ts` is one function, served at
 `/functions/v1/<folder name>`. `main/` is the router used on the self-hosted
 server: it checks the JWT (when `VERIFY_JWT=true`) and hands the request to
 the right function. `calendar-feed` (opened by calendar apps),
-`export-voters` (checks the vote site's own token) and `fetch-schedule` (a
-public read) skip that check. `_shared/` holds code used by several functions, for
-example CORS headers (`cors.ts`), the service-role client (`supabaseAdmin.ts`),
-the mail transport (`emailTransport.ts`), HTTP responses (`http.ts`) and
+`export-voters` (checks the vote site's own token), `fetch-schedule` (a public
+read) and `apply-notify` (checks callers itself) skip that check. `_shared/`
+holds code used by several functions, for example CORS headers (`cors.ts`),
+the service-role client (`supabaseAdmin.ts`), the mail transport (`emailTransport.ts`), HTTP responses (`http.ts`) and
 common helpers (`utils.ts`).
 
 ## Local development
@@ -75,16 +75,20 @@ Sends the emails queued by migration 067: "You have an update" when organizers
 message a student's ID or post to everyone, and "Your result is ready" on
 release. Each email names the application and links to it; the update and the
 result stay on Epsilon. One email per person per batch. The site calls it after
-organizers send a message or release results; any signed-in user can call it,
-and it only sends what is already queued.
+organizers send a message or release results, and the database calls it every
+minute while emails are waiting (migration 071), so nothing depends on an open
+tab. Any signed-in user can call it; it only sends what is already queued. The
+database's call has no JWT, so the router lets it through and the function
+checks its secret.
 
 It uses the service role key to claim the queue. Like apply-email-viewers it
 only sends with `APPLY_EMAIL_MODE=send`; otherwise it is a dry run that leaves
 the queue pending. Deploy after migration 067.
 
-The site requests batches of 25 until the queue drains. Failed sends stay
-pending. Interrupted claims expire after ten minutes and can be retried by
-the next invocation. SMTP acceptance followed by a crash before confirmation
+The site requests batches of 25 until the queue drains; the database's call
+sends every batch it can in 35 seconds. Failed sends and interrupted claims are
+retried after 30 minutes, and anything unsent for 3 days is dropped. SMTP
+acceptance followed by a crash before confirmation
 can cause a duplicate email.
 
 ```bash
