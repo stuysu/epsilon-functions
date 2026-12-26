@@ -9,6 +9,15 @@ const dryRun = shouldDryRun(Deno.env.get('APPLY_EMAIL_MODE'));
 
 Deno.serve(createHandler({
     dryRun,
+    async isWorker(req) {
+        const secret = req.headers.get('x-apply-worker');
+        if (!secret) return false;
+        const { data, error } = await supabaseAdmin.rpc(
+            'is_application_email_worker',
+            { p_secret: secret },
+        );
+        return !error && data === true;
+    },
     // any signed-in user can flush the queue; it only sends what is waiting
     async authenticate(req) {
         return !((await getCaller(req)) instanceof Response);

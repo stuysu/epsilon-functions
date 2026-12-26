@@ -56,6 +56,7 @@ const deps = (
         sent,
         unclaimed,
         dryRun: false,
+        isWorker: () => Promise.resolve(false),
         authenticate: () => Promise.resolve(true),
         claim: () => Promise.resolve(queue[0] ?? []),
         finish: (_, sentIds) => {
@@ -107,4 +108,26 @@ Deno.test('a failed email goes back in the queue', async () => {
 Deno.test('signed-out callers are refused', async () => {
     const d = deps({ authenticate: () => Promise.resolve(false) }, []);
     assertEquals((await createHandler(d, {})(post())).status, 401);
+});
+
+const full = (start: number) =>
+    Array.from(
+        { length: 25 },
+        (_, i) => row(start + i, `u${start + i}@example.invalid`, 'update'),
+    );
+
+Deno.test('the scheduled call drains every batch without signing in', async () => {
+    const d = deps({
+        isWorker: () => Promise.resolve(true),
+        authenticate: () => Promise.resolve(false),
+    }, [full(1), full(26), [row(51, 'z@example.invalid', 'result')]]);
+    const response = await createHandler(d, {})(post());
+    assertEquals((await response.json()).sent, 51);
+    assertEquals(d.sent.length, 51);
+});
+
+Deno.test('the site gets one batch and where to continue', async () => {
+    const d = deps({}, [full(1), full(26)]);
+    const body = await (await createHandler(d, {})(post())).json();
+    assertEquals([body.sent, body.next, body.more], [25, 25, true]);
 });
